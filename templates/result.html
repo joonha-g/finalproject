@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>분석 결과</title>
+    <style>
+        /* 전체 페이지 스타일 */
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f4f7f6; /* 이미지와 유사한 밝은 회색 배경 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        /* 결과 카드 스타일 (이미지의 흰색 박스) */
+        .result-card {
+            background-color: #ffffff;
+            padding: 40px;
+            border-radius: 20px; /* 둥근 모서리 */
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05); /* 부드러운 그림자 */
+            text-align: center;
+            width: 90%;
+            max-width: 400px; /* 카드의 최대 너비 설정 */
+        }
+
+        /* 제목 스타일 */
+        .card-title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 30px;
+        }
+
+        /* 원형 점수 표시 영역 스타일 */
+        .score-circle {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto 25px; /* 중앙 정렬 및 아래쪽 마진 */
+            color: white;
+            font-size: 3rem;
+            font-weight: bold;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.1); /* 내부 그림자로 입체감 */
+        }
+
+        /* 점수별 배경색 클래스 */
+        .bg-safe { background-color: #2ecc71; } /* 녹색 (0~20%) */
+        .bg-warning { background-color: #f1c40f; } /* 노란색 (21~60%) */
+        .bg-danger { background-color: #e74c3c; } /* 빨간색 (61%~) */
+
+        /* 판정 결과 텍스트 스타일 */
+        .result-status {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        /* 점수별 텍스트 색상 클래스 */
+        .text-safe { color: #2ecc71; }
+        .text-warning { color: #f1c40f; }
+        .text-danger { color: #e74c3c; }
+
+        /* 상세 설명 텍스트 스타일 */
+        .result-description {
+            color: #7f8c8d;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            margin-bottom: 30px;
+        }
+
+        /* 버튼 스타일 */
+        .btn-main {
+            display: inline-block;
+            padding: 12px 30px;
+            background-color: #34495e; /* 어두운 남색 버튼 */
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+
+        .btn-main:hover {
+            background-color: #2c3e50; /* 호버 시 약간 더 어둡게 */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="result-card">
+        <div class="card-title">검사 결과</div>
+
+        {% set score = data.similarity_score %}
+        {% if score <= 20 %}
+            {% set status_class = 'safe' %}
+            {% set status_text = '매우 안전 (0~20%)' %}
+            {% set desc_text = '유사성이 거의 발견되지 않았습니다.<br>독창적인 작업물입니다.' %}
+        {% elif score <= 60 %}
+            {% set status_class = 'warning' %}
+            {% set status_text = '주의 필요 (21~60%)' %}
+            {% set desc_text = '일부 유사한 구간이 발견되었습니다.<br>검토가 필요할 수 있습니다.' %}
+        {% else %}
+            {% set status_class = 'danger' %}
+            {% set status_text = '위험 (61% 이상)' %}
+            {% set desc_text = '높은 유사성이 발견되었습니다.<br>표절 가능성이 높습니다.' %}
+        {% endif %}
+
+        <div class="score-circle bg-{{ status_class }}">
+            {{ score|int }}%
+        </div>
+
+        <div class="result-status text-{{ status_class }}">
+            {{ status_text }}
+        </div>
+        <div class="result-description">
+            {{ desc_text|safe }} </div>
+
+        <a href="{{ url_for('index') }}" class="btn-main">메인으로 돌아가기</a>
+
+    </div>
+
+    </body>
+</html>

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Analyze - 통합 대시보드</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <style>
+        /* 1. 로딩 스피너 스타일 */
+        #loading-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.95); z-index: 9999;
+            display: none; justify-content: center; align-items: center; flex-direction: column;
+        }
+        .spinner {
+            width: 50px; height: 50px; border: 5px solid #f3f3f3;
+            border-top: 5px solid #764ba2; border-radius: 50%;
+            animation: spin 1s linear infinite; margin-bottom: 20px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* 2. 탭 전환 스타일 */
+        .content-section { display: none; animation: fadeIn 0.4s ease-in-out; }
+        .content-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 3. 알림 메시지 스타일 */
+        .flash-container {
+            position: fixed; top: 20px; right: 20px; z-index: 1000; width: 300px;
+        }
+        .flash-message {
+            background: #fff; color: #333; padding: 15px 20px; margin-bottom: 10px;
+            border-left: 5px solid #764ba2; border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            font-size: 0.95em; opacity: 1; transition: opacity 0.5s;
+        }
+
+        /* 4. 마이페이지 및 리스트 스타일 */
+        .history-item {
+            background: #f8f9fa; border: 1px solid #eee; border-radius: 8px;
+            padding: 15px; margin-bottom: 10px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .badge { padding: 5px 10px; border-radius: 15px; font-size: 0.8em; font-weight: bold; color: white; }
+        .badge-high { background-color: #e74c3c; }   /* 위험 */
+        .badge-mid { background-color: #f39c12; }    /* 주의 */
+        .badge-low { background-color: #27ae60; }    /* 안전 */
+
+        /* 녹음기 스타일 */
+        .record-timer { font-size: 1.2em; font-weight: bold; color: #e74c3c; margin-left: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <h3>AI가 정밀 분석 중입니다...</h3>
+        <p style="color: #666;">파일 크기에 따라 약 10~30초 정도 소요됩니다.</p>
+    </div>
+
+    <div class="flash-container">
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for msg in messages %}
+                    <div class="flash-message">{{ msg }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <div class="main-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1 class="logo-text-sidebar">Voice Analyze</h1>
+                <p class="service-name-sidebar">🎶 음악 표절 검사기</p>
+            </div>
+            <nav class="sidebar-nav">
+                <ul>
+                    <li><a href="#" class="nav-item active" onclick="showTab('home', this)"><i class="fas fa-home"></i> 홈</a></li>
+                    <li><a href="#" class="nav-item" onclick="showTab('plagiarism', this)"><i class="fas fa-magnifying-glass-chart"></i> 노래 표절 검사</a></li>
+                    <li><a href="#" class="nav-item" onclick="showTab('cover', this)"><i class="fas fa-music"></i> 커버곡 검사</a></li>
+                    <li><a href="#" class="nav-item" onclick="showTab('record', this)"><i class="fas fa-microphone-alt"></i> 음성 녹음기</a></li>
+                    <li class="separator"></li>
+                    <li><a href="#" class="nav-item" onclick="showTab('mypage', this)"><i class="fas fa-user"></i> 내 페이지</a></li>
+                    <li><a href="{{ url_for('logout') }}" class="nav-item logout"><i class="fas fa-sign-out-alt"></i> 로그아웃</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="content-area">
+            
+            <section id="home" class="content-section active">
+                <div class="card wide-card" style="text-align: center; padding: 60px 20px;">
+                    <h2>👋 환영합니다, <strong>{{ username }}</strong>님!</h2>
+                    <p style="color: #666; margin-top: 15px; line-height: 1.6;">
+                        <strong>Voice Analyze</strong> 서비스에 오신 것을 환영합니다.<br>
+                        왼쪽 메뉴를 통해 표절 검사, 커버곡 분석, 음성 녹음 기능을 이용해보세요.<br>
+                        모든 분석 결과는 '내 페이지'에 안전하게 저장됩니다.
+                    </p>
+                    <div style="margin-top: 40px; display: flex; gap: 20px; justify-content: center;">
+                        <button class="detect-btn" onclick="showTab('plagiarism')">표절 검사하러 가기</button>
+                        <button class="detect-btn secondary-btn" onclick="showTab('cover')">커버곡 분석하기</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="plagiarism" class="content-section">
+                <div class="card wide-card">
+                    <div class="card-icon"><i class="fas fa-waveform"></i></div>
+                    <h3>노래 표절 검사기</h3>
+                    <p class="card-description">기준이 되는 원본 파일과 표절이 의심되는 파일을 비교합니다.</p>
+                    
+                    <form action="/analyze-plagiarism" method="POST" enctype="multipart/form-data" onsubmit="showLoading()">
+                        <div class="input-file-group">
+                            <input type="text" id="p1-name" placeholder="기준 오디오 파일 선택" class="file-path-input" readonly>
+                            <button type="button" class="browse-btn" onclick="document.getElementById('p1').click()">파일 찾기</button>
+                            <input type="file" id="p1" name="file1" style="display:none" accept=".mp3, .wav, .m4a, .flac" required onchange="updateFileName(this, 'p1-name')">
+                        </div>
+                        <div class="input-file-group">
+                            <input type="text" id="p2-name" placeholder="비교할 오디오 파일 선택" class="file-path-input" readonly>
+                            <button type="button" class="browse-btn" onclick="document.getElementById('p2').click()">파일 찾기</button>
+                            <input type="file" id="p2" name="file2" style="display:none" accept=".mp3, .wav, .m4a, .flac" required onchange="updateFileName(this, 'p2-name')">
+                        </div>
+                        <button type="submit" class="detect-btn"><i class="fas fa-search"></i> 표절 분석 시작</button>
+                    </form>
+                </div>
+            </section>
+
+            <section id="cover" class="content-section">
+                <div class="card wide-card">
+                    <div class="card-icon"><i class="fas fa-music"></i></div>
+                    <h3>커버곡 유사도 검사기</h3>
+                    <p class="card-description">원본(MR/AR)과 사용자가 부른 커버곡의 유사도를 측정합니다.</p>
+                    
+                    <form action="/analyze-cover" method="POST" enctype="multipart/form-data" onsubmit="showLoading()">
+                        <div class="input-file-group">
+                            <input type="text" id="c1-name" placeholder="원본 MR/AR 파일" class="file-path-input" readonly>
+                            <button type="button" class="browse-btn" onclick="document.getElementById('c1').click()">파일 찾기</button>
+                            <input type="file" id="c1" name="file1" style="display:none" accept=".mp3, .wav, .m4a, .flac" required onchange="updateFileName(this, 'c1-name')">
+                        </div>
+                        <div class="input-file-group">
+                            <input type="text" id="c2-name" placeholder="내 커버곡 파일" class="file-path-input" readonly>
+                            <button type="button" class="browse-btn" onclick="document.getElementById('c2').click()">파일 찾기</button>
+                            <input type="file" id="c2" name="file2" style="display:none" accept=".mp3, .wav, .m4a, .flac" required onchange="updateFileName(this, 'c2-name')">
+                        </div>
+                        <button type="submit" class="detect-btn secondary-btn"><i class="fas fa-check-double"></i> 커버곡 분석 시작</button>
+                    </form>
+                </div>
+            </section>
+
+            <section id="record" class="content-section">
+                <div class="card wide-card">
+                    <div class="card-icon"><i class="fas fa-microphone-alt"></i></div>
+                    <h3>음성 녹음기</h3>
+                    <p class="card-description">목소리를 녹음하여 파일(.wav)로 저장할 수 있습니다.</p>
+                    
+                    <div class="record-controls" style="display: flex; align-items: center; gap: 15px; margin-bottom: 20px;">
+                        <button class="detect-btn" id="startRecordBtn" style="flex: 1;"><i class="fas fa-circle"></i> 녹음 시작</button>
+                        <button class="detect-btn secondary-btn" id="stopRecordBtn" style="flex: 1;" disabled><i class="fas fa-stop"></i> 녹음 중지</button>
+                    </div>
+                    
+                    <div id="playbackContainer" style="display: none; margin-top: 20px; padding-top: 20px; border-top: 1px solid #eee;">
+                        <p style="font-weight: bold; margin-bottom: 10px;">🎧 녹음 미리듣기</p>
+                        <audio id="audioPlayback" controls style="width: 100%; margin-bottom: 15px;"></audio>
+                        <a id="downloadLink" class="detect-btn" style="background-color: #28a745; display: block; text-align: center; text-decoration: none;">
+                            <i class="fas fa-download"></i> 녹음 파일 다운로드
+                        </a>
+                    </div>
+                </div>
+            </section>
+
+            <section id="mypage" class="content-section">
+                <div class="card wide-card">
+                    <h3>👤 내 페이지</h3>
+                    <p style="color: #777; font-size: 0.9em;">최근 분석 기록과 계정 설정을 관리합니다.</p>
+                    <hr style="margin: 20px 0; border: 0; border-top: 1px solid #eee;">
+                    
+                    <h4><i class="fas fa-list"></i> 최근 분석 기록</h4>
+                    <ul style="list-style: none; padding: 0; margin-top: 15px;">
+                        {% if history %}
+                            {% for item in history %}
+                            <li class="history-item">
+                                <div>
+                                    <strong style="font-size: 1.05em; color: #333;">{{ item.result_msg }}</strong><br>
+                                    <small style="color: #888;">
+                                        <i class="far fa-clock"></i> {{ item.created_at.strftime('%Y-%m-%d %H:%M') }} | 
+                                        파일: {{ item.file1_path.split('/')[-1] }}
+                                    </small>
+                                </div>
+                                {% if item.similarity_score >= 80 %}
+                                    <span class="badge badge-high">{{ item.similarity_score }}%</span>
+                                {% elif item.similarity_score >= 50 %}
+                                    <span class="badge badge-mid">{{ item.similarity_score }}%</span>
+                                {% else %}
+                                    <span class="badge badge-low">{{ item.similarity_score }}%</span>
+                                {% endif %}
+                            </li>
+                            {% endfor %}
+                        {% else %}
+                            <li style="text-align: center; color: #999; padding: 20px;">기록이 없습니다.</li>
+                        {% endif %}
+                    </ul>
+
+                    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #eee;">
+
+                    <h4><i class="fas fa-lock"></i> 비밀번호 변경</h4>
+                    <form action="/change-password" method="POST" style="margin-top: 15px; background: #f9f9f9; padding: 20px; border-radius: 8px;">
+                        <div class="input-form-group" style="margin-bottom: 10px;">
+                            <input type="password" name="current_password" class="form-input-field" placeholder="현재 비밀번호" required style="width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            <input type="password" name="new_password" class="form-input-field" placeholder="새 비밀번호" required style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                            <input type="password" name="confirm_password" class="form-input-field" placeholder="새 비밀번호 확인" required style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                        </div>
+                        <button type="submit" class="detect-btn" style="margin-top: 15px; width: auto; padding: 10px 20px;">변경하기</button>
+                    </form>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // 1. 탭 전환 및 유지 함수 (새로고침 해도 유지됨)
+        function showTab(tabId, element) {
+            // 모든 섹션 숨김
+            document.querySelectorAll('.content-section').forEach(el => el.classList.remove('active'));
+            // 선택한 섹션 보임
+            document.getElementById(tabId).classList.add('active');
+            
+            // 메뉴 스타일 초기화
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            
+            // 클릭한 메뉴 활성화 (버튼 클릭 시 element가 없을 수 있음)
+            if (element) {
+                element.classList.add('active');
+            } else {
+                // 버튼으로 이동했을 때 사이드바 메뉴도 같이 활성화
+                const targetLink = Array.from(document.querySelectorAll('.nav-item'))
+                    .find(el => el.getAttribute('onclick').includes(tabId));
+                if(targetLink) targetLink.classList.add('active');
+            }
+
+            // 현재 탭 저장
+            localStorage.setItem('activeTab', tabId);
+        }
+
+        // 2. 페이지 로드 시 초기화
+        document.addEventListener('DOMContentLoaded', () => {
+            // 저장된 탭 불러오기 (없으면 home)
+            const lastTab = localStorage.getItem('activeTab') || 'home';
+            showTab(lastTab);
+
+            // 알림 메시지 3초 후 자동 삭제
+            const flashMsgs = document.querySelectorAll('.flash-message');
+            if (flashMsgs.length > 0) {
+                setTimeout(() => {
+                    flashMsgs.forEach(msg => {
+                        msg.style.opacity = '0';
+                        setTimeout(() => msg.remove(), 500);
+                    });
+                }, 3000);
+            }
+        });
+
+        // 3. 파일명 업데이트 및 확장자 검사
+        function updateFileName(input, targetId) {
+            if (input.files && input.files[0]) {
+                const fileName = input.files[0].name;
+                // 확장자 검사 (오디오 파일만)
+                if (!/\.(mp3|wav|m4a|flac|ogg)$/i.test(fileName)) {
+                    alert("오디오 파일(.mp3, .wav 등)만 선택해주세요.");
+                    input.value = ""; // 선택 초기화
+                    document.getElementById(targetId).value = "";
+                    return;
+                }
+                document.getElementById(targetId).value = fileName;
+            }
+        }
+
+        // 4. 로딩 화면 표시
+        function showLoading() {
+            document.getElementById('loading-overlay').style.display = 'flex';
+        }
+
+        // 5. 녹음기 로직 (타이머 포함)
+        const startBtn = document.getElementById('startRecordBtn');
+        const stopBtn = document.getElementById('stopRecordBtn');
+        let mediaRecorder;
+        let audioChunks = [];
+        let recordInterval;
+        let recordTime = 0;
+
+        startBtn.onclick = async () => {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                
+                mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                
+                mediaRecorder.onstop = () => {
+                    const blob = new Blob(audioChunks, { type: 'audio/wav' });
+                    const url = URL.createObjectURL(blob);
+                    document.getElementById('audioPlayback').src = url;
+                    
+                    const downBtn = document.getElementById('downloadLink');
+                    downBtn.href = url;
+                    const now = new Date();
+                    const timestamp = now.toISOString().replace(/[-:.]/g, "").slice(0, 15);
+                    downBtn.download = `recording_${timestamp}.wav`;
+                    
+                    document.getElementById('playbackContainer').style.display = 'block';
+                    audioChunks = [];
+                };
+
+                mediaRecorder.start();
+                
+                // UI 변경
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                document.getElementById('playbackContainer').style.display = 'none';
+
+                // 타이머 시작
+                recordTime = 0;
+                startBtn.innerHTML = '<i class="fas fa-circle" style="color:red; animation:blink 1s infinite;"></i> 녹음 중 (00:00)';
+                
+                recordInterval = setInterval(() => {
+                    recordTime++;
+                    const min = String(Math.floor(recordTime / 60)).padStart(2, '0');
+                    const sec = String(recordTime % 60).padStart(2, '0');
+                    startBtn.innerHTML = `<i class="fas fa-circle" style="color:red; animation:blink 1s infinite;"></i> 녹음 중 (${min}:${sec})`;
+                }, 1000);
+
+            } catch (e) {
+                console.error(e);
+                alert("마이크 권한이 필요합니다. 브라우저 설정에서 마이크를 허용해주세요.");
+            }
+        };
+
+        stopBtn.onclick = () => {
+            if (mediaRecorder) {
+                mediaRecorder.stop();
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                clearInterval(recordInterval);
+                startBtn.innerHTML = '<i class="fas fa-circle"></i> 녹음 시작';
+            }
+        };
+    </script>
+</body>
+</html>
